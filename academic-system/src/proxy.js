@@ -1,24 +1,17 @@
 import { NextResponse } from 'next/server'
-import { roles, SESSION_COOKIE, verifySession } from '@/lib/session'
+import { cookieName, roles, verify } from './lib/session'
 
 export async function proxy(request) {
+  const token = await verify(request.cookies.get(cookieName)?.value)
   const { pathname, searchParams } = request.nextUrl
-  const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value)
   const section = pathname.split('/')[1]
-  const go = (path) => NextResponse.redirect(new URL(path, request.url))
-
-  if (pathname === '/') return go(session ? '/' + session.role : '/login')
-  if (pathname === '/login') {
-    if (session && searchParams.get('reauth') !== '1') return go('/' + session.role)
-    return NextResponse.next()
-  }
+  const redirect = (path) => NextResponse.redirect(new URL(path,request.url))
+  if (pathname === '/') return redirect(token ? '/'+token.role : '/login')
+  if (pathname === '/login' && token && searchParams.get('reauth') !== '1') return redirect('/'+token.role)
   if (roles.includes(section)) {
-    if (!session) return go('/login')
-    if (session.role !== section) return go('/' + session.role)
+    if (!token) return redirect('/login')
+    if (token.role !== section) return redirect('/'+token.role)
   }
   return NextResponse.next()
 }
-
-export const config = {
-  matcher: ['/', '/login', '/admin/:path*', '/dosen/:path*', '/mahasiswa/:path*'],
-}
+export const config = { matcher: ['/','/login','/admin/:path*','/dosen/:path*','/mahasiswa/:path*'] }

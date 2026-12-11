@@ -1,45 +1,24 @@
 import { SignJWT, jwtVerify } from 'jose'
 
-export const SESSION_COOKIE = 'academic_session'
-export const SESSION_SECONDS = 8 * 60 * 60
+export const cookieName = 'akasia_session'
 export const roles = ['admin', 'dosen', 'mahasiswa']
-
-function signingKey() {
-  const secret = process.env.SESSION_SECRET
-  if (!secret || Buffer.byteLength(secret) < 32) {
-    throw new Error('SESSION_SECRET harus berukuran minimal 32 byte')
-  }
+export const age = 8 * 3600
+function key() {
+  const secret = process.env.SESSION_SECRET ?? ''
+  if (Buffer.byteLength(secret) < 32 || secret.startsWith('ganti_dengan_')) throw new Error('Isi SESSION_SECRET dengan kunci acak minimal 32 byte.')
   return new TextEncoder().encode(secret)
 }
-
-export function signSession(id, role, expiresAt) {
-  return new SignJWT({ role })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setSubject(id)
-    .setExpirationTime(expiresAt)
-    .sign(signingKey())
+export function sign(sessionId, role) {
+  return new SignJWT({ role }).setSubject(sessionId).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime(Math.floor(Date.now()/1000)+age).sign(key())
 }
-
-export async function verifySession(token) {
+export async function verify(token) {
   if (!token) return null
   try {
-    const { payload } = await jwtVerify(token, signingKey(), {
-      algorithms: ['HS256'],
-      requiredClaims: ['sub', 'exp'],
-    })
-    if (!roles.includes(payload.role) || !/^[a-f0-9]{64}$/.test(payload.sub)) return null
-    return { id: payload.sub, role: payload.role }
-  } catch {
-    return null
-  }
+    const { payload } = await jwtVerify(token, key(), { algorithms: ['HS256'], requiredClaims: ['exp','sub'] })
+    if (roles.includes(payload.role) && /^[a-f0-9-]{36}$/.test(payload.sub)) return payload
+  } catch {}
+  return null
 }
-
-export function sessionCookieOptions(maxAge) {
-  return {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: new URL(process.env.APP_ORIGIN).protocol === 'https:',
-    path: '/',
-    maxAge,
-  }
+export function cookieSettings(maxAge) {
+  return { httpOnly: true, secure: new URL(process.env.APP_ORIGIN).protocol === 'https:', sameSite: 'lax', path: '/', maxAge }
 }
