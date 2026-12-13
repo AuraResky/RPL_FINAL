@@ -57,10 +57,26 @@ function getErrorResponse(error, method) {
 
   const code = error?.code
 
+  if (code === '23505' && error.constraint === 'semester_aktif') {
+    return {
+      status: 409,
+      message:
+        'Hanya satu semester yang boleh aktif. Nonaktifkan semester yang sedang aktif sebelum mengaktifkan semester ini.',
+    }
+  }
+
+  if (code === '23505' && error.constraint === 'semester_nama_key') {
+    return {
+      status: 409,
+      message: 'Nama semester sudah terdaftar. Gunakan nama lain.',
+    }
+  }
+
   if (code === '23505') {
     return {
       status: 409,
-      message: 'Data dengan identitas yang sama sudah terdaftar. Periksa kembali isianmu.',
+      message:
+        'Data dengan identitas yang sama sudah terdaftar. Periksa kembali isianmu.',
     }
   }
 
